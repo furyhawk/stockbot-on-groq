@@ -74,6 +74,24 @@ pnpm dev
 
 Your app should now be running on [localhost:3000](http://localhost:3000/).
 
+### Docker
+
+Build and run the application in a container:
+
+```bash
+docker build -t stockbot-on-groq .
+docker run --rm -p 3000:3000 --env-file .env.local stockbot-on-groq
+```
+
+Or start it with Docker Compose:
+
+```bash
+docker compose up --build
+```
+
+The GitHub Actions workflow builds and publishes `furyhawk/stockbot-on-groq`
+to Docker Hub. Add a `DOCKERHUB_TOKEN` repository secret before pushing to `main`.
+
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) to see the latest changes and versions. Major versions are archived.

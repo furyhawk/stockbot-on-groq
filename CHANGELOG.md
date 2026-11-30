@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+ ## [1.2.0] - 2026-11-30
+
+### Added
+
+- Dockerfile and Docker Compose configuration
+- GitHub Actions workflow to publish Docker images to Docker Hub
+- Release tags for versioned Docker images
+
  ## [1.1.2] - 2024-08-05
   
 Add annotations to chart widget, add vercel deploy button, clean dependencies 
