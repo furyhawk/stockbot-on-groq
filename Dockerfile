@@ -1,14 +1,18 @@
 FROM node:20-alpine AS base
 
 FROM base AS deps
-RUN apk add --no-cache libc6-compat && corepack enable
+RUN apk add --no-cache libc6-compat \
+  && corepack prepare pnpm@9.15.9 --activate \
+  && corepack enable
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
 FROM base AS builder
-RUN apk add --no-cache libc6-compat && corepack enable
+RUN apk add --no-cache libc6-compat \
+  && corepack prepare pnpm@9.15.9 --activate \
+  && corepack enable
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
