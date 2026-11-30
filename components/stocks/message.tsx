@@ -7,7 +7,7 @@ import { CodeBlock } from '../ui/codeblock'
 import { MemoizedReactMarkdown } from '../markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
-import { StreamableValue, useStreamableValue } from 'ai/rsc'
+import { StreamableValue, useStreamableValue } from '@ai-sdk/rsc'
 import { useStreamableText } from '@/lib/hooks/use-streamable-text'
 
 // Different types of message bubbles.
@@ -40,47 +40,46 @@ export function BotMessage({
         <IconGroq />
       </div>
       <div className="ml-4 flex-1 space-y-2 overflow-hidden px-1">
-        <MemoizedReactMarkdown
-          className="prose break-words dark:prose-invert prose-p:leading-relaxed prose-pre:p-0"
-          remarkPlugins={[remarkGfm, remarkMath]}
-          components={{
-            p({ children }) {
-              return <p className="mb-2 last:mb-0">{children}</p>
-            },
-            code({ node, inline, className, children, ...props }) {
-              if (children.length) {
-                if (children[0] == '▍') {
+        <div className="prose break-words dark:prose-invert prose-p:leading-relaxed prose-pre:p-0">
+          <MemoizedReactMarkdown
+            remarkPlugins={[remarkGfm, remarkMath]}
+            components={{
+              p({ children }) {
+                return <p className="mb-2 last:mb-0">{children}</p>
+              },
+              code({ className, children, ...props }) {
+                const content = String(children ?? '')
+                if (content === '▍') {
                   return (
                     <span className="mt-1 animate-pulse cursor-default">▍</span>
                   )
                 }
 
-                children[0] = (children[0] as string).replace('`▍`', '▍')
-              }
+                const normalizedContent = content.replace('`▍`', '▍')
+                const match = /language-(\w+)/.exec(className || '')
 
-              const match = /language-(\w+)/.exec(className || '')
+                if (!match) {
+                  return (
+                    <code className={className} {...props}>
+                      {normalizedContent}
+                    </code>
+                  )
+                }
 
-              if (inline) {
                 return (
-                  <code className={className} {...props}>
-                    {children}
-                  </code>
+                  <CodeBlock
+                    key={Math.random()}
+                    language={match[1] || ''}
+                    value={normalizedContent.replace(/\n$/, '')}
+                    {...props}
+                  />
                 )
               }
-
-              return (
-                <CodeBlock
-                  key={Math.random()}
-                  language={(match && match[1]) || ''}
-                  value={String(children).replace(/\n$/, '')}
-                  {...props}
-                />
-              )
-            }
-          }}
-        >
-          {text}
-        </MemoizedReactMarkdown>
+            }}
+          >
+            {text}
+          </MemoizedReactMarkdown>
+        </div>
       </div>
     </div>
   )

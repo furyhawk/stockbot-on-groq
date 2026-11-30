@@ -2,60 +2,67 @@
 
 import * as React from 'react'
 import { useRef, useEffect } from 'react'
-import Script from 'next/script'
 
 export function TickerTape() {
   const container = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!container.current) return
+    const containerElement = container.current
+    if (!containerElement) return
 
-    const script = document.createElement('script')
-    script.src =
-      'https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js'
-    script.async = true
-    script.innerHTML = JSON.stringify({
-      symbols: [
-        {
-          proName: 'FOREXCOM:SPXUSD',
-          title: 'S&P 500 Index'
-        },
-        {
-          proName: 'FOREXCOM:NSXUSD',
-          title: 'US 100 Cash CFD'
-        },
-        {
-          proName: 'FX_IDC:EURUSD',
-          title: 'EUR to USD'
-        },
-        {
-          proName: 'BITSTAMP:BTCUSD',
-          title: 'Bitcoin'
-        },
-        {
-          description: 'Apple Inc',
-          proName: 'NASDAQ:AAPL'
-        },
-        {
-          description: 'Alphabet Inc',
-          proName: 'NASDAQ:GOOGL'
-        }
-      ],
-      showSymbolLogo: true,
-      isTransparent: true,
-      displayMode: 'adaptive',
-      colorTheme: 'light',
-      locale: 'en'
-    })
+    const widgetElement = containerElement.querySelector(
+      '.tradingview-widget-container__widget'
+    ) as HTMLDivElement | null
+    if (widgetElement) {
+      widgetElement.innerHTML = ''
+    }
 
-    container.current.appendChild(script)
+    const timerId = window.setTimeout(() => {
+      const script = document.createElement('script')
+      script.src =
+        'https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js'
+      script.async = true
+      script.innerHTML = JSON.stringify({
+        symbols: [
+          {
+            proName: 'FOREXCOM:SPXUSD',
+            title: 'S&P 500 Index'
+          },
+          {
+            proName: 'FOREXCOM:NSXUSD',
+            title: 'US 100 Cash CFD'
+          },
+          {
+            proName: 'FX_IDC:EURUSD',
+            title: 'EUR to USD'
+          },
+          {
+            proName: 'BITSTAMP:BTCUSD',
+            title: 'Bitcoin'
+          },
+          {
+            description: 'Apple Inc',
+            proName: 'NASDAQ:AAPL'
+          },
+          {
+            description: 'Alphabet Inc',
+            proName: 'NASDAQ:GOOGL'
+          }
+        ],
+        showSymbolLogo: true,
+        isTransparent: true,
+        displayMode: 'adaptive',
+        colorTheme: 'light',
+        locale: 'en'
+      })
+
+      containerElement.appendChild(script)
+    }, 0)
 
     return () => {
-      if (container.current) {
-        const scriptElement = container.current.querySelector('script')
-        if (scriptElement) {
-          container.current.removeChild(scriptElement)
-        }
+      window.clearTimeout(timerId)
+      if (widgetElement) {
+        widgetElement.innerHTML = ''
       }
     }
   }, [])

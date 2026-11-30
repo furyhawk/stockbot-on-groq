@@ -23,6 +23,7 @@ async function UserOrLogin() {
           alt="GroqLabs Logo"
           width={100}
           height={30}
+          style={{ width: 'auto', height: 'auto' }}
         />
       </Link>
 

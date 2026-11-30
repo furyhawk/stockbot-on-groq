@@ -9,42 +9,63 @@ type ComparisonSymbolObject = {
 
 export function StockChart({ symbol, comparisonSymbols }: { symbol: string, comparisonSymbols: ComparisonSymbolObject[] }) {
   const container = useRef<HTMLDivElement>(null)
+  const comparisonSymbolsKey = comparisonSymbols
+    .map(item => `${item.symbol}:${item.position}`)
+    .join('|')
 
   useEffect(() => {
-    if (!container.current) return
-    const script = document.createElement('script')
-    script.src =
-      'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js'
-    script.type = 'text/javascript'
-    script.async = true
-    script.innerHTML = JSON.stringify({
-      autosize: true,
-      symbol: symbol,
-      interval: 'D',
-      timezone: 'Etc/UTC',
-      theme: 'light',
-      style: comparisonSymbols.length === 0 ? '1' : '2',
-      hide_volume: comparisonSymbols.length === 0 ? false : true,
-      locale: 'en',
-      backgroundColor: 'rgba(255, 255, 255, 1)',
-      gridColor: 'rgba(247, 247, 247, 1)',
-      withdateranges: true,
-      hide_side_toolbar: comparisonSymbols.length > 0 ? true : false,
-      allow_symbol_change: true,
-      compareSymbols: comparisonSymbols,
-      calendar: false,
-      hide_top_toolbar: true,
-      support_host: 'https://www.tradingview.com'
-    })
+    const containerElement = container.current
+    if (!containerElement) return
 
-    container.current.appendChild(script)
+    const widgetElement = containerElement.querySelector(
+      '.tradingview-widget-container__widget'
+    ) as HTMLDivElement | null
+    if (widgetElement) {
+      widgetElement.innerHTML = ''
+    }
+
+    let script: HTMLScriptElement | null = null
+    const timerId = window.setTimeout(() => {
+      if (!containerElement.isConnected) return
+
+      script = document.createElement('script')
+      script.src =
+        'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js'
+      script.type = 'text/javascript'
+      script.async = true
+      script.innerHTML = JSON.stringify({
+        autosize: true,
+        symbol: symbol,
+        interval: 'D',
+        timezone: 'Etc/UTC',
+        theme: 'light',
+        style: comparisonSymbols.length === 0 ? '1' : '2',
+        hide_volume: comparisonSymbols.length === 0 ? false : true,
+        locale: 'en',
+        backgroundColor: 'rgba(255, 255, 255, 1)',
+        gridColor: 'rgba(247, 247, 247, 1)',
+        withdateranges: true,
+        hide_side_toolbar: comparisonSymbols.length > 0 ? true : false,
+        allow_symbol_change: true,
+        compareSymbols: comparisonSymbols,
+        calendar: false,
+        hide_top_toolbar: true,
+        support_host: 'https://www.tradingview.com'
+      })
+
+      containerElement.appendChild(script)
+    }, 0)
 
     return () => {
-      if (container.current) {
-        container.current.removeChild(script)
+      window.clearTimeout(timerId)
+      if (script && containerElement.contains(script)) {
+        containerElement.removeChild(script)
+      }
+      if (widgetElement) {
+        widgetElement.innerHTML = ''
       }
     }
-  }, [symbol, comparisonSymbols])
+  }, [symbol, comparisonSymbolsKey])
 
   return (
     <div style={{ height: '500px' }}>

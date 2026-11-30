@@ -6,32 +6,47 @@ export function StockNews({ props: symbol }: { props: string }) {
   const container = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!container.current) return
-    const script = document.createElement('script')
-    script.src =
-      'https://s3.tradingview.com/external-embedding/embed-widget-timeline.js'
-    script.type = 'text/javascript'
-    script.async = true
-    script.innerHTML = `
-      {
-        "feedMode": "symbol",
-        "symbol": "${symbol}",
-        "isTransparent": true,
-        "displayMode": "regular",
-        "width": "100%",
-        "height": "100%",
-        "colorTheme": "light",
-        "locale": "en"
-        }`
+    const containerElement = container.current
+    if (!containerElement) return
 
-    container.current.appendChild(script)
+    const widgetElement = containerElement.querySelector(
+      '.tradingview-widget-container__widget'
+    ) as HTMLDivElement | null
+    if (widgetElement) {
+      widgetElement.innerHTML = ''
+    }
+
+    let script: HTMLScriptElement | null = null
+    const timerId = window.setTimeout(() => {
+      if (!containerElement.isConnected) return
+
+      script = document.createElement('script')
+      script.src =
+        'https://s3.tradingview.com/external-embedding/embed-widget-timeline.js'
+      script.type = 'text/javascript'
+      script.async = true
+      script.innerHTML = `
+        {
+          "feedMode": "symbol",
+          "symbol": "${symbol}",
+          "isTransparent": true,
+          "displayMode": "regular",
+          "width": "100%",
+          "height": "100%",
+          "colorTheme": "light",
+          "locale": "en"
+          }`
+
+      containerElement.appendChild(script)
+    }, 0)
 
     return () => {
-      if (container.current) {
-        const scriptElement = container.current.querySelector('script')
-        if (scriptElement) {
-          container.current.removeChild(scriptElement)
-        }
+      window.clearTimeout(timerId)
+      if (script && containerElement.contains(script)) {
+        containerElement.removeChild(script)
+      }
+      if (widgetElement) {
+        widgetElement.innerHTML = ''
       }
     }
   }, [symbol])

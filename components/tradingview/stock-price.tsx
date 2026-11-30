@@ -6,62 +6,66 @@ export function StockPrice({ props: symbol }: { props: string }) {
   const container = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!container.current) return
-    const script = document.createElement('script')
-    script.src =
-      'https://s3.tradingview.com/external-embedding/embed-widget-symbol-overview.js'
-    script.type = 'text/javascript'
-    script.async = true
-    script.innerHTML = `
-      {
-        "symbols": [
-          [
-            "${symbol}"
-          ]
-        ],
-        "chartOnly": false,
-        "width": "100%",
-        "height": "100%",
-        "locale": "en",
-        "colorTheme": "light",
-        "autosize": true,
-        "showVolume": false,
-        "showMA": false,
-        "hideDateRanges": false,
-        "hideMarketStatus": false,
-        "hideSymbolLogo": false,
-        "scalePosition": "right",
-        "scaleMode": "Normal",
-        "fontFamily": "-apple-system, BlinkMacSystemFont, Trebuchet MS, Roboto, Ubuntu, sans-serif",
-        "fontSize": "10",
-        "noTimeScale": false,
-        "valuesTracking": "1",
-        "changeMode": "price-and-percent",
-        "chartType": "area",
-        "maLineColor": "#2962FF",
-        "maLineWidth": 1,
-        "maLength": 9,
-        "backgroundColor": "rgba(255, 255, 255, 0)",
-        "lineWidth": 2,
-        "lineType": 0,
-        "dateRanges": [
-          "1d|1",
-          "1m|30",
-          "3m|60",
-          "12m|1D",
-          "60m|1W",
-          "all|1M"
-        ]
-      }`
+    const containerElement = container.current
+    if (!containerElement) return
 
-    container.current.appendChild(script)
+    const widgetElement = containerElement.querySelector(
+      '.tradingview-widget-container__widget'
+    ) as HTMLDivElement | null
+    if (widgetElement) {
+      widgetElement.innerHTML = ''
+    }
+
+    let script: HTMLScriptElement | null = null
+    const timerId = window.setTimeout(() => {
+      if (!containerElement.isConnected) return
+
+      script = document.createElement('script')
+      script.src =
+        'https://s3.tradingview.com/external-embedding/embed-widget-symbol-overview.js'
+      script.type = 'text/javascript'
+      script.async = true
+      script.innerHTML = JSON.stringify({
+        symbols: [[symbol]],
+        chartOnly: false,
+        width: '100%',
+        height: '100%',
+        locale: 'en',
+        colorTheme: 'light',
+        autosize: true,
+        showVolume: false,
+        showMA: false,
+        hideDateRanges: false,
+        hideMarketStatus: false,
+        hideSymbolLogo: false,
+        scalePosition: 'right',
+        scaleMode: 'Normal',
+        fontFamily:
+          '-apple-system, BlinkMacSystemFont, Trebuchet MS, Roboto, Ubuntu, sans-serif',
+        fontSize: '10',
+        noTimeScale: false,
+        valuesTracking: '1',
+        changeMode: 'price-and-percent',
+        chartType: 'area',
+        maLineColor: '#2962FF',
+        maLineWidth: 1,
+        maLength: 9,
+        backgroundColor: 'rgba(255, 255, 255, 0)',
+        lineWidth: 2,
+        lineType: 0,
+        dateRanges: ['1d|1', '1m|30', '3m|60', '12m|1D', '60m|1W', 'all|1M']
+      })
+
+      containerElement.appendChild(script)
+    }, 0)
 
     return () => {
-      if (container.current) {
-        const scriptElement = container.current.querySelector('script')
-        if (scriptElement) {
-          container.current.removeChild(scriptElement)
-        }
+      window.clearTimeout(timerId)
+      if (script && containerElement.contains(script)) {
+        containerElement.removeChild(script)
+      }
+      if (widgetElement) {
+        widgetElement.innerHTML = ''
       }
     }
   }, [symbol])

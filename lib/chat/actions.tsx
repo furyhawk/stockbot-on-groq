@@ -6,7 +6,7 @@ import {
   getMutableAIState,
   streamUI,
   createStreamableValue
-} from 'ai/rsc'
+} from '@ai-sdk/rsc'
 import { createOpenAI } from '@ai-sdk/openai'
 
 import { BotCard, BotMessage } from '@/components/stocks/message'
@@ -51,9 +51,105 @@ type ComparisonSymbolObject = {
   position: "SameScale";
 };
 
+function normalizeSymbol(symbol: unknown): string {
+  if (typeof symbol !== 'string') return ''
+  const trimmed = symbol.trim()
+  if (!trimmed) return trimmed
+  if (trimmed.includes(':') || trimmed.includes('/')) return trimmed.toUpperCase()
+  return trimmed.replace(/^\$/, '').toUpperCase()
+}
+
+function extractDollarTickers(input: string): string[] {
+  const matches = input.match(/\$([A-Za-z][A-Za-z0-9.-]{0,14})\b/g) ?? []
+  const normalized = matches.map(match => normalizeSymbol(match))
+  return [...new Set(normalized)]
+}
+
+function inferSymbolFromMessage(input: string): string {
+  const lowered = input.toLowerCase()
+
+  if (lowered.includes('microsoft')) return 'MSFT'
+  if (lowered.includes('apple')) return 'AAPL'
+  if (lowered.includes('alphabet') || lowered.includes('google')) return 'GOOGL'
+  if (lowered.includes('amazon')) return 'AMZN'
+  if (lowered.includes('tesla')) return 'TSLA'
+  if (lowered.includes('nvidia')) return 'NVDA'
+  if (lowered.includes('meta') || lowered.includes('facebook')) return 'META'
+
+  return ''
+}
+
+function getLatestUserMessage(aiState: MutableAIState): string {
+  return (
+    [...aiState.get().messages]
+      .reverse()
+      .find(
+        message => message.role === 'user' && typeof message.content === 'string'
+      )?.content ?? ''
+  )
+}
+
+function resolveSingleSymbol(
+  symbol: string | undefined,
+  latestUserMessage: string,
+  fallbackSymbol = 'AAPL'
+): string {
+  const explicitTickers = extractDollarTickers(latestUserMessage)
+  if (explicitTickers.length > 0) return explicitTickers[0]
+
+  const normalizedSymbol = normalizeSymbol(symbol)
+  if (normalizedSymbol) return normalizedSymbol
+
+  const inferredSymbol = inferSymbolFromMessage(latestUserMessage)
+  if (inferredSymbol) return inferredSymbol
+
+  return fallbackSymbol
+}
+
+function resolveChartSymbols(
+  symbol: string | undefined,
+  comparisonSymbols: ComparisonSymbolObject[] | undefined,
+  latestUserMessage: string
+): { symbol: string; comparisonSymbols: ComparisonSymbolObject[] } {
+  const normalizedSymbol = normalizeSymbol(symbol)
+  const normalizedComparisonSymbols = (Array.isArray(comparisonSymbols)
+    ? comparisonSymbols
+    : []
+  )
+    .map(item => ({ ...item, symbol: normalizeSymbol(item.symbol) }))
+    .filter(item => item.symbol.length > 0)
+
+  const explicitTickers = extractDollarTickers(latestUserMessage)
+  if (explicitTickers.length === 0) {
+    const inferredSymbol = inferSymbolFromMessage(latestUserMessage)
+    const primarySymbol =
+      normalizedSymbol ||
+      normalizedComparisonSymbols[0]?.symbol ||
+      inferredSymbol ||
+      'AAPL'
+
+    return {
+      symbol: primarySymbol,
+      comparisonSymbols: normalizedComparisonSymbols.filter(
+        item => item.symbol !== primarySymbol
+      )
+    }
+  }
+
+  const primarySymbol = explicitTickers[0]
+  const comparisonTickerSet = new Set(explicitTickers.slice(1))
+
+  return {
+    symbol: primarySymbol,
+    comparisonSymbols: [...comparisonTickerSet]
+      .filter(ticker => ticker !== primarySymbol)
+      .map(ticker => ({ symbol: ticker, position: 'SameScale' }))
+  }
+}
+
 async function generateCaption(
   symbol: string,
-  comparisonSymbols: ComparisonSymbolObject[],
+  comparisonSymbols: ComparisonSymbolObject[] | undefined,
   toolName: string,
   aiState: MutableAIState
 ): Promise<string> {
@@ -62,9 +158,13 @@ async function generateCaption(
     apiKey: GROQ_API_KEY_ENV
   })
   
-  const stockString = comparisonSymbols.length === 0
-  ? symbol
-  : [symbol, ...comparisonSymbols.map(obj => obj.symbol)].join(', ');
+  const comparisonSymbolList = Array.isArray(comparisonSymbols)
+    ? comparisonSymbols
+    : []
+
+  const stockString = comparisonSymbolList.length === 0
+    ? symbol
+    : [symbol, ...comparisonSymbolList.map(obj => obj.symbol)].join(', ')
 
   aiState.update({
     ...aiState.get(),
@@ -254,8 +354,15 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
           parameters: z.object({
             symbol: z
               .string()
+              .optional()
               .describe(
                 'The name or symbol of the stock or currency. e.g. DOGE/AAPL/USD.'
+              ),
+            symbols: z
+              .union([z.string(), z.array(z.string())])
+              .optional()
+              .describe(
+                'Alias for symbol used by some model outputs. Accepts one symbol or a symbol list.'
               ),
             comparisonSymbols: z.array(z.object({
               symbol: z.string(),
@@ -265,9 +372,26 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
               .describe(
                 'Optional list of symbols to compare. e.g. ["MSFT", "GOOGL"]'
               )
-          }),
+          }).refine(
+            data =>
+              typeof data.symbol === 'string' ||
+              typeof data.symbols === 'string' ||
+              (Array.isArray(data.symbols) && data.symbols.length > 0),
+            { message: 'A symbol is required.' }
+          ),
 
-          generate: async function* ({ symbol, comparisonSymbols }) {
+          generate: async function* ({ symbol, symbols, comparisonSymbols }) {
+            const aliasSymbol = Array.isArray(symbols) ? symbols[0] : symbols
+            const effectiveSymbol = symbol ?? aliasSymbol
+            const latestUserMessage = getLatestUserMessage(aiState)
+            const resolvedSymbols = resolveChartSymbols(
+              effectiveSymbol,
+              comparisonSymbols,
+              latestUserMessage
+            )
+            const resolvedSymbol = resolvedSymbols.symbol
+            const comparisonSymbolList = resolvedSymbols.comparisonSymbols
+
             yield (
               <BotCard>
                 <></>
@@ -288,7 +412,10 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
                       type: 'tool-call',
                       toolName: 'showStockChart',
                       toolCallId,
-                      args: { symbol, comparisonSymbols }
+                      args: {
+                        symbol: resolvedSymbol,
+                        comparisonSymbols: comparisonSymbolList
+                      }
                     }
                   ]
                 },
@@ -300,7 +427,10 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
                       type: 'tool-result',
                       toolName: 'showStockChart',
                       toolCallId,
-                      result: { symbol, comparisonSymbols }
+                      result: {
+                        symbol: resolvedSymbol,
+                        comparisonSymbols: comparisonSymbolList
+                      }
                     }
                   ]
                 }
@@ -308,15 +438,18 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
             })
 
             const caption = await generateCaption(
-              symbol,
-              comparisonSymbols,
+              resolvedSymbol,
+              comparisonSymbolList,
               'showStockChart',
               aiState
             )
 
             return (
               <BotCard>
-                <StockChart symbol={symbol} comparisonSymbols={comparisonSymbols} />
+                <StockChart
+                  symbol={resolvedSymbol}
+                  comparisonSymbols={comparisonSymbolList}
+                />
                 {caption}
               </BotCard>
             )
@@ -333,6 +466,9 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
               )
           }),
           generate: async function* ({ symbol }) {
+            const latestUserMessage = getLatestUserMessage(aiState)
+            const resolvedSymbol = resolveSingleSymbol(symbol, latestUserMessage)
+
             yield (
               <BotCard>
                 <></>
@@ -353,7 +489,7 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
                       type: 'tool-call',
                       toolName: 'showStockPrice',
                       toolCallId,
-                      args: { symbol }
+                      args: { symbol: resolvedSymbol }
                     }
                   ]
                 },
@@ -365,14 +501,14 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
                       type: 'tool-result',
                       toolName: 'showStockPrice',
                       toolCallId,
-                      result: { symbol }
+                      result: { symbol: resolvedSymbol }
                     }
                   ]
                 }
               ]
             })
             const caption = await generateCaption(
-              symbol,
+              resolvedSymbol,
               [],
               'showStockPrice',
               aiState
@@ -380,7 +516,7 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
 
             return (
               <BotCard>
-                <StockPrice props={symbol} />
+                <StockPrice props={resolvedSymbol} />
                 {caption}
               </BotCard>
             )
@@ -397,6 +533,9 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
               )
           }),
           generate: async function* ({ symbol }) {
+            const latestUserMessage = getLatestUserMessage(aiState)
+            const resolvedSymbol = resolveSingleSymbol(symbol, latestUserMessage)
+
             yield (
               <BotCard>
                 <></>
@@ -417,7 +556,7 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
                       type: 'tool-call',
                       toolName: 'showStockFinancials',
                       toolCallId,
-                      args: { symbol }
+                      args: { symbol: resolvedSymbol }
                     }
                   ]
                 },
@@ -429,7 +568,7 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
                       type: 'tool-result',
                       toolName: 'showStockFinancials',
                       toolCallId,
-                      result: { symbol }
+                      result: { symbol: resolvedSymbol }
                     }
                   ]
                 }
@@ -437,7 +576,7 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
             })
 
             const caption = await generateCaption(
-              symbol,
+              resolvedSymbol,
               [],
               'StockFinancials',
               aiState
@@ -445,7 +584,7 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
 
             return (
               <BotCard>
-                <StockFinancials props={symbol} />
+                <StockFinancials props={resolvedSymbol} />
                 {caption}
               </BotCard>
             )
@@ -462,6 +601,9 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
               )
           }),
           generate: async function* ({ symbol }) {
+            const latestUserMessage = getLatestUserMessage(aiState)
+            const resolvedSymbol = resolveSingleSymbol(symbol, latestUserMessage)
+
             yield (
               <BotCard>
                 <></>
@@ -482,7 +624,7 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
                       type: 'tool-call',
                       toolName: 'showStockNews',
                       toolCallId,
-                      args: { symbol }
+                      args: { symbol: resolvedSymbol }
                     }
                   ]
                 },
@@ -494,7 +636,7 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
                       type: 'tool-result',
                       toolName: 'showStockNews',
                       toolCallId,
-                      result: { symbol }
+                      result: { symbol: resolvedSymbol }
                     }
                   ]
                 }
@@ -502,7 +644,7 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
             })
 
             const caption = await generateCaption(
-              symbol,
+              resolvedSymbol,
               [],
               'showStockNews',
               aiState
@@ -510,7 +652,7 @@ Assistant (you): { "tool_call": { "id": "pending", "type": "function", "function
 
             return (
               <BotCard>
-                <StockNews props={symbol} />
+                <StockNews props={resolvedSymbol} />
                 {caption}
               </BotCard>
             )

@@ -6,41 +6,58 @@ export function MarketTrending({}) {
   const container = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!container.current) return
+    const containerElement = container.current
+    if (!containerElement) return
 
-    const script = document.createElement('script')
-    script.src =
-      'https://s3.tradingview.com/external-embedding/embed-widget-hotlists.js'
-    script.type = 'text/javascript'
-    script.async = true
-    script.innerHTML = JSON.stringify({
-      colorTheme: 'light',
-      dateRange: '1D',
-      exchange: 'US',
-      showChart: true,
-      locale: 'en',
-      largeChartUrl: '',
-      isTransparent: false,
-      showSymbolLogo: true,
-      showFloatingTooltip: true,
-      width: '100%',
-      height: '100%',
-      plotLineColorGrowing: 'rgba(106, 168, 79, 1)',
-      plotLineColorFalling: 'rgba(255, 0, 0, 1)',
-      gridLineColor: 'rgba(0, 0, 0, 0)',
-      scaleFontColor: 'rgba(19, 23, 34, 1)',
-      belowLineFillColorGrowing: 'rgba(41, 98, 255, 0.12)',
-      belowLineFillColorFalling: 'rgba(41, 98, 255, 0.12)',
-      belowLineFillColorGrowingBottom: 'rgba(41, 98, 255, 0)',
-      belowLineFillColorFallingBottom: 'rgba(41, 98, 255, 0)',
-      symbolActiveColor: 'rgba(60, 120, 216, 0.12)'
-    })
+    const widgetElement = containerElement.querySelector(
+      '.tradingview-widget-container__widget'
+    ) as HTMLDivElement | null
+    if (widgetElement) {
+      widgetElement.innerHTML = ''
+    }
 
-    container.current.appendChild(script)
+    let script: HTMLScriptElement | null = null
+    const timerId = window.setTimeout(() => {
+      if (!containerElement.isConnected) return
+
+      script = document.createElement('script')
+      script.src =
+        'https://s3.tradingview.com/external-embedding/embed-widget-hotlists.js'
+      script.type = 'text/javascript'
+      script.async = true
+      script.innerHTML = JSON.stringify({
+        colorTheme: 'light',
+        dateRange: '1D',
+        exchange: 'US',
+        showChart: true,
+        locale: 'en',
+        largeChartUrl: '',
+        isTransparent: false,
+        showSymbolLogo: true,
+        showFloatingTooltip: true,
+        width: '100%',
+        height: '100%',
+        plotLineColorGrowing: 'rgba(106, 168, 79, 1)',
+        plotLineColorFalling: 'rgba(255, 0, 0, 1)',
+        gridLineColor: 'rgba(0, 0, 0, 0)',
+        scaleFontColor: 'rgba(19, 23, 34, 1)',
+        belowLineFillColorGrowing: 'rgba(41, 98, 255, 0.12)',
+        belowLineFillColorFalling: 'rgba(41, 98, 255, 0.12)',
+        belowLineFillColorGrowingBottom: 'rgba(41, 98, 255, 0)',
+        belowLineFillColorFallingBottom: 'rgba(41, 98, 255, 0)',
+        symbolActiveColor: 'rgba(60, 120, 216, 0.12)'
+      })
+
+      containerElement.appendChild(script)
+    }, 0)
 
     return () => {
-      if (container.current) {
-        container.current.removeChild(script)
+      window.clearTimeout(timerId)
+      if (script && containerElement.contains(script)) {
+        containerElement.removeChild(script)
+      }
+      if (widgetElement) {
+        widgetElement.innerHTML = ''
       }
     }
   }, [])
