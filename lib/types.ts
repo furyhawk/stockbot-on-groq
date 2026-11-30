@@ -1,7 +1,8 @@
-import { CoreMessage } from 'ai'
-
-export type Message = CoreMessage & {
+export type Message = {
   id: string
+  role: 'system' | 'user' | 'assistant' | 'tool'
+  content: unknown
+  name?: string
 }
 
 export interface Chat extends Record<string, any> {
