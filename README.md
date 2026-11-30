@@ -91,6 +91,7 @@ docker compose up --build
 
 The GitHub Actions workflow builds and publishes `furyhawk/stockbot-on-groq`
 to Docker Hub. Add a `DOCKERHUB_TOKEN` repository secret before pushing to `main`.
+Dependabot checks pnpm dependencies and GitHub Actions weekly and opens update pull requests.
 
 ## Changelog
 
