@@ -1,6 +1,9 @@
 {
   "private": true,
   "version": "1.2.1",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "dev": "next dev --turbo",
     "build": "next build",

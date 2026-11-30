@@ -1,15 +1,16 @@
-export function ExternalLink({
-  href,
-  children
-}: {
+import type { PropsWithChildren } from 'react'
+
+type ExternalLinkProps = PropsWithChildren<{
   href: string
-  children: React.ReactNode
-}) {
+}>
+
+export function ExternalLink({ href, children }: ExternalLinkProps) {
   return (
     <a
       href={href}
       target="_blank"
-      className="inline-flex flex-1 justify-center gap-1 leading-4 hover:underline"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1 leading-4 hover:underline"
     >
       <span>{children}</span>
       <svg
