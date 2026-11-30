@@ -8,6 +8,8 @@ export const metadata = {
   title: 'StockBot powered by Groq'
 }
 
+export const dynamic = 'force-dynamic'
+
 export default async function IndexPage() {
   const id = nanoid()
   const missingKeys = await getMissingKeys()

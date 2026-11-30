@@ -23,7 +23,7 @@ export function EmptyScreen() {
             </ExternalLink>
             , and powered by{' '}
             <ExternalLink href="https://groq.com">
-              Llama3-70b on Groq
+              qwen/qwen3.8-27b
             </ExternalLink>
           </span>
         </p>
